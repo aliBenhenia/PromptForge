@@ -1,38 +1,26 @@
-const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { verify } = require('../utils/tokens');
 
-const SecretKey = process.env.JWT_SECRET;
 const auth = async (req, res, next) => {
+  const token = req.header('Authorization')?.replace('Bearer ', '');
+  if (!token) return res.status(401).json({ error: 'No authentication token, access denied' });
+
+  let decoded;
   try {
-    // Get token from header
-    const token = req.header('Authorization')?.replace('Bearer ', '');
-    
-    if (!token) {
-      return res.status(401).json({ error: 'No authentication token, access denied' });
-    }
-    
-    // Verify token
-    // geneaarte secret key random now
-    // const secretKey = crypto.randomBytes(32).toString('hex');
-    console.log('Secret Key:', process.env.JWT_SECRET);
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    
-    // Find user
-    const user = await User.findById(decoded.id);
-    
-    if (!user) {
-      return res.status(401).json({ error: 'User not found' });
-    }
-    
-    // Set user in request object
-    
-    req.user = user;
-    
-    next();
-    // print 
+    decoded = await verify(token, 'session');
   } catch (error) {
-    console.error('Auth middleware error:', error);
-    res.status(401).json({ error: 'Token is not valid' });
+    return res.status(401).json({ error: 'Token is not valid' });
+  }
+
+  try {
+    const user = await User.findById(decoded.id);
+    if (!user || (user.tokenVersion || 0) !== decoded.v) {
+      return res.status(401).json({ error: 'Session expired, please sign in again' });
+    }
+    req.user = user;
+    next();
+  } catch (error) {
+    next(error);
   }
 };
 

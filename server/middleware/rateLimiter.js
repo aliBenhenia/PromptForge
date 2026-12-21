@@ -1,35 +1,19 @@
-const PromptRequest = require('../models/PromptRequest');
+const { countToday } = require('../utils/publicUser');
 
-// Middleware to check if user has reached their daily request limit
+// Stop users who have reached their daily request limit.
 const checkRateLimit = async (req, res, next) => {
   try {
-    const user = req.user;
-    
-    // Get today's date (start of day)
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    
-    // Count requests made today
-    const requestsToday = await PromptRequest.countDocuments({
-      user: user._id,
-      createdAt: { $gte: today }
-    });
-    
-    // Check if user has reached their daily limit
-    if (requestsToday >= user.requestLimit) {
+    const used = await countToday(req.user._id);
+    if (used >= req.user.requestLimit) {
       return res.status(429).json({
-        error: 'Rate limit exceeded',
-        message: 'You have reached your daily request limit',
-        limit: user.requestLimit,
-        used: requestsToday,
+        error: `You have used all ${req.user.requestLimit} requests for today. Your limit resets at midnight UTC.`,
+        limit: req.user.requestLimit,
+        used,
       });
     }
-    
-    // If not, proceed
     next();
   } catch (error) {
-    console.error('Rate limiter error:', error);
-    res.status(500).json({ error: 'Server error' });
+    next(error);
   }
 };
 
