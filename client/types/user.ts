@@ -6,6 +6,7 @@ export interface User {
   requestLimit: number;
   createdAt: string;
   updatedAt: string;
+  lastLoginAt: string | null;
   is2FAEnabled: boolean;
 }
 
@@ -13,6 +14,8 @@ export interface AuthResponse {
   user: User;
   token: string;
 }
+
+export type LoginResponse = AuthResponse | { requires2FA: true; tempToken: string };
 
 export interface LoginCredentials {
   email: string;
