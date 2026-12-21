@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Terminal, Eye, EyeOff, Github } from "lucide-react";
+import { Terminal, Eye, EyeOff } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AxiosError } from "axios";
+import { errorMessage } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -40,7 +39,6 @@ export default function RegisterPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
-  const router = useRouter();
   const { register } = useAuth();
 
   const form = useForm<FormValues>({
@@ -61,25 +59,16 @@ export default function RegisterPage() {
         title: "Account created!",
         description: "You have successfully registered an account.",
       });
-      router.push("/dashboard"); // redirect after success
     } catch (error) {
-      const err = error as AxiosError<{ error: string }>;
       toast({
         variant: "destructive",
         title: "Registration failed",
         description:
-          err.response?.data?.error ||
-          "An error occurred during registration. Please try again.",
+          errorMessage(error, "An error occurred during registration. Please try again."),
       });
     } finally {
       setIsLoading(false);
     }
-  };
-
-  // h OAuth login handler
-  const handleGitHubLogin = () => {
-    // Redirect user to your backend h OAuth route
-    window.location.href = `${process.env.NEXT_PUBLIC_API_URL}/api/auth/github`;
   };
 
   return (
