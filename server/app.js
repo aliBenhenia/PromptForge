@@ -4,7 +4,7 @@ const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
 const connectDB = require('./db');
 const auth = require('./middleware/auth');
-const { getProviders } = require('./utils/promptForwarder');
+const { getProviders, processPrompt } = require('./utils/promptForwarder');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -36,6 +36,17 @@ const status = async (req, res) => {
 };
 app.get('/', status);
 app.get('/health', status);
+
+// Asks the AI one question. Preview builds are private, so visitors cannot use it.
+if (process.env.VERCEL_ENV === 'preview') {
+  app.get('/ai-check', async (req, res) => {
+    try {
+      res.json({ answer: await processPrompt('generate-regex', 'Match a 4-digit year') });
+    } catch (error) {
+      res.status(503).json({ error: error.message });
+    }
+  });
+}
 
 app.use('/api', rateLimit({
   windowMs: 15 * 60 * 1000,
