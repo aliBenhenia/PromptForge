@@ -1,10 +1,35 @@
-// Enhanced AI Prompt Forwarder with Plain-Text Responses
-const fetch = require('node-fetch');
+// Sends tool prompts to an AI model and returns plain text.
+const { getVercelOidcToken } = require('@vercel/oidc');
 
-// Use a secure environment variable for your API key
-const OPENROUTER_API_KEY = process.env.OPENROUTER_KEY;
-const SITE_URL = process.env.SITE_URL || 'https://promptforge.dev';
-const SITE_NAME = 'PromptForge AI Assistant';
+const SITE_URL = process.env.SITE_URL || 'https://prompt-forge-six.vercel.app';
+const list = (value) => value.split(',').map((m) => m.trim()).filter(Boolean);
+
+// OpenRouter is used first when it has a key. openrouter/free picks one of the
+// free models that are available right now, so the app keeps working when a
+// single free model is retired.
+const openRouter = () => {
+  const key = process.env.OPENROUTER_API_KEY || process.env.OPENROUTER_KEY;
+  return key && {
+    name: 'OpenRouter',
+    url: process.env.OPENROUTER_URL || 'https://openrouter.ai/api/v1/chat/completions',
+    models: list(process.env.OPENROUTER_MODELS || 'openrouter/free'),
+    getKey: async () => key,
+  };
+};
+
+// On Vercel, AI Gateway needs no key: the deployment signs in with its own
+// identity and uses the team's free monthly credit.
+const vercelGateway = () =>
+  process.env.VERCEL && {
+    name: 'Vercel AI Gateway',
+    url: 'https://ai-gateway.vercel.sh/v1/chat/completions',
+    models: list(process.env.GATEWAY_MODELS || 'deepseek/deepseek-v4-flash'),
+    getKey: getVercelOidcToken,
+  };
+
+const getProviders = () => [openRouter(), vercelGateway()].filter(Boolean);
+
+const TIMEOUT_MS = 60000;
 
 // Centralized, context-rich prompt templates
 const toolPrompts = {
@@ -21,7 +46,7 @@ ${code}
   `,
 
   'fix-bug': (code) => `
-You are a seasoned developer and code review expert. Analyze the following JavaScript code in plain text only (no Markdown, no code blocks). Identify any bugs, logical errors, or poor practices, and provide:
+You are a seasoned developer and code review expert. Analyze the following code in plain text only (no Markdown, no code blocks). Identify any bugs, logical errors, or poor practices, and provide:
 
 1. List of Issues: Numbered list explaining each defect or anti-pattern.
 2. Corrected Code: A clean, refactored version with comments.
@@ -154,52 +179,71 @@ ${prompt}
   `
 };
 
-// Strip any leftover Markdown characters (safety fallback)
+// Remove Markdown decoration but leave code untouched: names such as my_var,
+// expressions such as a * b and comments starting with # must survive.
 function stripMarkdown(text) {
-  return text.replace(/[`*_#]/g, '').replace(/\n{2,}/g, '\n').trim();
+  return text
+    .replace(/<think>[\s\S]*?<\/think>/g, '')
+    .replace(/^[ \t]*```.*$/gm, '')
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/^#{2,6}[ \t]+/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
-// Process prompts via OpenRouter API
+function aiError(status, publicMessage, detail) {
+  return Object.assign(new Error(detail || publicMessage), { status, publicMessage });
+}
+
+async function callModel(provider, model, content) {
+  const response = await fetch(provider.url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${await provider.getKey()}`,
+      'HTTP-Referer': SITE_URL,
+      'X-Title': 'PromptForge',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 4000,
+      messages: [
+        { role: 'system', content: 'You are an expert developer assistant. Answer in plain text.' },
+        { role: 'user', content },
+      ],
+    }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  const data = await response.json().catch(() => ({}));
+  const error = data.error || data.choices?.[0]?.error;
+  if (!response.ok || error) {
+    const status = Number(error?.code) || response.status;
+    if (status === 429) throw aiError(503, 'The free AI models are busy right now. Please try again in a minute.', `429 from ${model}: ${error?.message}`);
+    throw aiError(503, undefined, `${status} from ${model}: ${error?.message}`);
+  }
+  const text = stripMarkdown(data.choices?.[0]?.message?.content || '');
+  if (!text) throw aiError(503, undefined, `Empty answer from ${model}`);
+  return text;
+}
+
 async function processPrompt(toolId, prompt) {
-  if (!OPENROUTER_API_KEY) {
-    console.warn('API key not set — using mock response');
-    return getMockResponse(toolId, prompt);
+  const providers = getProviders();
+  if (!providers.length) {
+    throw aiError(503, 'The AI service is not set up yet.', 'No AI provider is configured');
   }
-
-  const content = toolPrompts[toolId]?.(prompt);
-  if (!content) throw new Error(`Unknown toolId: ${toolId}`);
-
-  try {
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
-        'Referer': SITE_URL,
-        'X-Title': SITE_NAME,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        model: 'deepseek/deepseek-r1-0528:free',
-        messages: [
-          { role: 'system', content: 'You are an expert developer assistant.' },
-          { role: 'user', content }
-        ]
-      })
-    });
-
-    if (!response.ok) throw new Error(`API request failed with status ${response.status}`);
-    const data = await response.json();
-    const rawText = data.choices?.[0]?.message?.content || 'No response content';
-    return stripMarkdown(rawText); // Ensure plain text output
-  } catch (error) {
-    console.error('Error calling AI API:', error);
-    return getMockResponse(toolId, prompt);
+  const content = toolPrompts[toolId](prompt);
+  const attempts = providers.flatMap((provider) => provider.models.map((model) => ({ provider, model })));
+  attempts.push(attempts[attempts.length - 1]); // the last one gets a second try
+  let lastError;
+  for (const { provider, model } of attempts) {
+    try {
+      return await callModel(provider, model, content);
+    } catch (error) {
+      console.error(`AI attempt failed (${provider.name}):`, error.message);
+      lastError = error;
+    }
   }
+  throw lastError;
 }
 
-// Mock fallback responses
-function getMockResponse(toolId, prompt) {
-  return 'Mock response: AI service unavailable. Please provide a valid API key to get real results.';
-}
-
-module.exports = { processPrompt };
+module.exports = { processPrompt, getProviders };
