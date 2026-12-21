@@ -30,47 +30,17 @@ interface ProjectFeature {
 // Mock external API data - In real implementation, you'd fetch from your API
 const apiIntegrations: APIIntegration[] = [
   {
-    name: "DeepSeek Chat Completion",
-    endpoint: "https://api.deepseek.com/v1/chat/completions",
+    name: "Run a tool",
+    endpoint: "/api/tools/:id/prompt",
     method: "POST",
-    description: "Generate AI-powered code explanations and bug fixes using DeepSeek's advanced language model.",
+    description: "Sends your prompt to a free AI model through OpenRouter and returns the answer as plain text.",
     example_request: `{
-  "model": "deepseek-coder",
-  "messages": [
-    {"role": "system", "content": "You are an expert code assistant"},
-    {"role": "user", "content": "Explain this React component..."}
-  ],
-  "temperature": 0.7
+  "prompt": "Create a regex to validate email addresses"
 }`,
     example_response: `{
-  "id": "chatcmpl-123",
-  "choices": [{
-    "message": {
-      "role": "assistant",
-      "content": "This React component uses hooks for state management..."
-    }
-  }],
-  "usage": {"total_tokens": 150}
+  "response": "Pattern Description: Matches common email addresses..."
 }`,
-    rate_limit: "100 requests/hour"
-  },
-  {
-    name: "OpenAI Code Completion",
-    endpoint: "https://api.openai.com/v1/completions",
-    method: "POST",
-    description: "Generate regex patterns and code completions with OpenAI's models.",
-    example_request: `{
-  "model": "gpt-4",
-  "prompt": "Generate regex for email validation",
-  "max_tokens": 100
-}`,
-    example_response: `{
-  "id": "cmpl-123",
-  "choices": [{
-    "text": "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"
-  }]
-}`,
-    rate_limit: "60 requests/minute"
+    rate_limit: "10 requests/day per user"
   },
   {
     name: "JWT Authentication",
@@ -160,26 +130,26 @@ const projectFeatures: ProjectFeature[] = [
   {
     name: "Code Explainer",
     description: "AI-powered code analysis that breaks down complex code into understandable explanations.",
-    tech_used: ["DeepSeek API", "React", "CodeMirror"],
-    implementation: "Uses server actions to process code through AI APIs, with streaming responses for real-time explanations."
+    tech_used: ["OpenRouter API", "React", "Express.js"],
+    implementation: "The Express API adds an expert prompt to your code and sends it to an AI model."
   },
   {
     name: "Bug Fixer",
     description: "Automatically detects and fixes common programming errors with detailed explanations.",
-    tech_used: ["OpenAI API", "Syntax Analysis", "Context API"],
-    implementation: "Parses error messages and code context, then generates optimized fixes with step-by-step reasoning."
+    tech_used: ["OpenRouter API", "React", "Express.js"],
+    implementation: "Asks the AI model to list each issue, return corrected code and explain every change."
   },
   {
     name: "Regex Generator",
     description: "Converts natural language descriptions into functional regular expressions.",
-    tech_used: ["OpenAI GPT-4", "Regex Validation", "Clipboard API"],
-    implementation: "Processes user descriptions, generates and tests regex patterns, provides explanations and usage examples."
+    tech_used: ["OpenRouter API", "Clipboard API", "Express.js"],
+    implementation: "Asks the AI model for a pattern, a breakdown of each part, and matching and non-matching examples."
   },
   {
     name: "JWT Authentication",
     description: "Secure user authentication with token-based sessions and protected routes.",
-    tech_used: ["jsonwebtoken", "bcrypt", "HttpOnly Cookies"],
-    implementation: "Stateless authentication with refresh tokens, role-based access control, and secure credential storage."
+    tech_used: ["jsonwebtoken", "bcrypt", "Authenticator App 2FA"],
+    implementation: "Tokens last 7 days, can be ended on every device, and passwords are stored as bcrypt hashes."
   }
 ];
 
@@ -261,7 +231,7 @@ export default async function DocumentationPage() {
               <div className="mt-8 pt-6 border-t border-gray-700">
                 <h3 className="font-semibold mb-3 text-gray-300">Quick Links</h3>
                 <div className="space-y-2">
-                  <a href="https://github.com/your-username/promptforge" className="flex items-center gap-2 text-sm text-cyan-300 hover:text-cyan-200">
+                  <a href="https://github.com/aliBenhenia/PromptForge" className="flex items-center gap-2 text-sm text-cyan-300 hover:text-cyan-200">
                     <span>📦 GitHub Repository</span>
                   </a>
                   <a href="https://prompt-forge-six.vercel.app" className="flex items-center gap-2 text-sm text-cyan-300 hover:text-cyan-200">
@@ -443,9 +413,9 @@ export default async function DocumentationPage() {
                 {[
                   { category: "Frontend", techs: ["Next.js 16", "React 18", "TypeScript", "TailwindCSS", "Shadcn/UI"] },
                   { category: "Backend", techs: ["Express.js", "Node.js", "MongoDB", "Mongoose", "JWT"] },
-                  { category: "AI/ML", techs: ["DeepSeek API", "OpenAI API", "LangChain", "Prompt Engineering"] },
-                  { category: "Authentication", techs: ["JWT Tokens", "bcrypt", "HttpOnly Cookies", "OAuth 2.0"] },
-                  { category: "DevOps", techs: ["Vercel", "Railway", "MongoDB Atlas", "GitHub Actions"] },
+                  { category: "AI/ML", techs: ["OpenRouter API", "Prompt Engineering"] },
+                  { category: "Authentication", techs: ["JWT Tokens", "bcrypt", "Authenticator App 2FA"] },
+                  { category: "DevOps", techs: ["Vercel", "MongoDB Atlas"] },
                   { category: "Monitoring", techs: ["Sentry", "Vercel Analytics", "Custom Logging"] }
                 ].map((stack) => (
                   <div 
@@ -503,14 +473,11 @@ export default async function DocumentationPage() {
                     <pre className="p-4 bg-gray-800 rounded-lg overflow-x-auto text-sm">
                       <code className="text-yellow-300">
 {`# Frontend (.env.local)
-NEXT_PUBLIC_API_URL=https://api.promptforge.dev
-NEXT_PUBLIC_APP_URL=https://promptforge.dev
+NEXT_PUBLIC_API_URL=http://localhost:5000
 
 # Backend (.env)
-OPENAI_API_KEY=sk-...
-DEEPSEEK_API_KEY=sk-...
-JWT_SECRET=your-secret-key
-MONGO_URI=mongodb+srv://...
+OPENROUTER_API_KEY=your-key
+MONGODB_URI=mongodb+srv://...
 `}
                       </code>
                     </pre>
@@ -553,7 +520,7 @@ npm run start`}
                       </li>
                       <li className="flex items-start gap-2">
                         <span className="text-green-400 mt-1">🛡️</span>
-                        <span>JWT with HttpOnly cookies</span>
+                        <span>JWT with 7-day expiry</span>
                       </li>
                       <li className="flex items-start gap-2">
                         <span className="text-green-400 mt-1">🔐</span>
@@ -635,7 +602,7 @@ npm run start`}
                     Documentation generated at build time • Revalidates every hour
                   </p>
                   <div className="flex gap-4 mt-4 justify-center md:justify-end">
-                    <a href="https://github.com/your-username/promptforge" className="text-gray-400 hover:text-white transition-colors">
+                    <a href="https://github.com/aliBenhenia/PromptForge" className="text-gray-400 hover:text-white transition-colors">
                       GitHub
                     </a>
                     <a href="https://prompt-forge-six.vercel.app" className="text-gray-400 hover:text-cyan-300 transition-colors">
