@@ -1,34 +1,10 @@
-// Sends tool prompts to an AI model and returns plain text.
-const { getVercelOidcToken } = require('@vercel/oidc');
-
+// Sends tool prompts to OpenRouter and returns plain text.
+const API_URL = process.env.OPENROUTER_URL || 'https://openrouter.ai/api/v1/chat/completions';
 const SITE_URL = process.env.SITE_URL || 'https://prompt-forge-six.vercel.app';
-const list = (value) => value.split(',').map((m) => m.trim()).filter(Boolean);
-
-// OpenRouter is used first when it has a key. openrouter/free picks one of the
-// free models that are available right now, so the app keeps working when a
-// single free model is retired.
-const openRouter = () => {
-  const key = process.env.OPENROUTER_API_KEY || process.env.OPENROUTER_KEY;
-  return key && {
-    name: 'OpenRouter',
-    url: process.env.OPENROUTER_URL || 'https://openrouter.ai/api/v1/chat/completions',
-    models: list(process.env.OPENROUTER_MODELS || 'openrouter/free'),
-    getKey: async () => key,
-  };
-};
-
-// On Vercel, AI Gateway needs no key: the deployment signs in with its own
-// identity and uses the team's free monthly credit.
-const vercelGateway = () =>
-  process.env.VERCEL && {
-    name: 'Vercel AI Gateway',
-    url: 'https://ai-gateway.vercel.sh/v1/chat/completions',
-    models: list(process.env.GATEWAY_MODELS || 'deepseek/deepseek-v4-flash'),
-    getKey: getVercelOidcToken,
-  };
-
-const getProviders = () => [openRouter(), vercelGateway()].filter(Boolean);
-
+const getApiKey = () => (process.env.OPENROUTER_API_KEY || process.env.OPENROUTER_KEY || '').trim();
+// openrouter/free picks one of the free models that are available right now, so
+// the app keeps working when a single free model is retired.
+const MODELS = (process.env.OPENROUTER_MODELS || 'openrouter/free').split(',').map((m) => m.trim());
 const TIMEOUT_MS = 60000;
 
 // Centralized, context-rich prompt templates
@@ -195,11 +171,11 @@ function aiError(status, publicMessage, detail) {
   return Object.assign(new Error(detail || publicMessage), { status, publicMessage });
 }
 
-async function callModel(provider, model, content) {
-  const response = await fetch(provider.url, {
+async function callModel(model, content) {
+  const response = await fetch(API_URL, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${await provider.getKey()}`,
+      Authorization: `Bearer ${getApiKey()}`,
       'HTTP-Referer': SITE_URL,
       'X-Title': 'PromptForge',
       'Content-Type': 'application/json',
@@ -227,23 +203,19 @@ async function callModel(provider, model, content) {
 }
 
 async function processPrompt(toolId, prompt) {
-  const providers = getProviders();
-  if (!providers.length) {
-    throw aiError(503, 'The AI service is not set up yet.', 'No AI provider is configured');
-  }
+  if (!getApiKey()) throw aiError(503, 'The AI service is not set up yet.', 'OPENROUTER_API_KEY is not set');
   const content = toolPrompts[toolId](prompt);
-  const attempts = providers.flatMap((provider) => provider.models.map((model) => ({ provider, model })));
-  attempts.push(attempts[attempts.length - 1]); // the last one gets a second try
+  // Try each model in turn, and the last one twice.
   let lastError;
-  for (const { provider, model } of attempts) {
+  for (const model of [...MODELS, MODELS[MODELS.length - 1]]) {
     try {
-      return await callModel(provider, model, content);
+      return await callModel(model, content);
     } catch (error) {
-      console.error(`AI attempt failed (${provider.name}):`, error.message);
+      console.error('AI attempt failed:', error.message);
       lastError = error;
     }
   }
   throw lastError;
 }
 
-module.exports = { processPrompt, getProviders };
+module.exports = { processPrompt, getApiKey };
