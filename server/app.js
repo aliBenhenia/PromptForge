@@ -4,7 +4,7 @@ const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
 const connectDB = require('./db');
 const auth = require('./middleware/auth');
-const { getProviders, processPrompt } = require('./utils/promptForwarder');
+const { getApiKey, processPrompt } = require('./utils/promptForwarder');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -30,7 +30,7 @@ const status = async (req, res) => {
     console.error('Database error:', error.message);
     database = 'disconnected';
   }
-  const ai = getProviders().length ? 'configured' : 'missing key';
+  const ai = getApiKey() ? 'configured' : 'missing key';
   const ok = database === 'connected' && ai === 'configured';
   res.status(ok ? 200 : 503).json({ name: 'PromptForge API', status: ok ? 'ok' : 'not ready', database, ai });
 };
