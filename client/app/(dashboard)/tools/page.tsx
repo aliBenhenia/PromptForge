@@ -11,10 +11,6 @@ import {
   Download, 
   RotateCcw, 
   Check,
-  Star,
-  Clock,
-  TrendingUp,
-  Users,
   ThumbsUp,
   ThumbsDown,
   Sparkles,
@@ -26,16 +22,20 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { toolService } from '@/services/tool-service';
+import { errorMessage } from '@/lib/api';
 import { Tool } from '@/types/tool';
 
 // Typewriter effect for AI response
 function useTypingEffect(text: string, speed = 20) {
   const [displayed, setDisplayed] = useState('');
   useEffect(() => {
+    // Finish in about two seconds, however long the text is.
+    const step = Math.max(1, Math.ceil(text.length / 100));
     let idx = 0;
     setDisplayed('');
     const interval = setInterval(() => {
-      setDisplayed(text.slice(0, ++idx));
+      idx += step;
+      setDisplayed(text.slice(0, idx));
       if (idx >= text.length) clearInterval(interval);
     }, speed);
     return () => clearInterval(interval);
@@ -57,6 +57,7 @@ export default function ToolsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState<{ current: 'up' | 'down' | null }>({ current: null });
+  const [tab, setTab] = useState('prompt');
   const { toast } = useToast();
 
   useEffect(() => {
@@ -87,6 +88,7 @@ export default function ToolsPage() {
     if (tool) {
       setSelectedTool(tool);
       setPrompt(tool.placeholderPrompt);
+      setTab('prompt');
       setRawResponse('');
       setProgress(0);
       setFeedback({ current: null });
@@ -110,10 +112,13 @@ export default function ToolsPage() {
       clearInterval(interval);
       setProgress(100);
       setRawResponse(result.response);
+      setFeedback({ current: null });
+      setTab('response');
       toast({ title: 'Success', description: 'Response received.' });
     } catch (err) {
       clearInterval(interval);
-      toast({ variant: 'destructive', title: 'Error', description: 'You have reached your daily request limit' });
+      setTab('prompt');
+      toast({ variant: 'destructive', title: 'Error', description: errorMessage(err, 'Could not get a response. Please try again.') });
     } finally {
       setIsSubmitting(false);
       setTimeout(() => setProgress(0), 500);
@@ -236,10 +241,6 @@ export default function ToolsPage() {
                         <CardDescription className="text-xs line-clamp-2 mt-1 text-muted-foreground">
                           {tool.description}
                         </CardDescription>
-                        <div className="flex items-center mt-2">
-                          <Star className="h-3 w-3 text-yellow-500 fill-current" />
-                          <span className="text-xs font-medium text-muted-foreground ml-1">4.8</span>
-                        </div>
                       </div>
                     </CardHeader>
                   </Card>
@@ -247,44 +248,6 @@ export default function ToolsPage() {
               </CardContent>
             </Card>
 
-            {/* Performance Metrics */}
-            <Card className="bg-card border-border shadow-xl hover:shadow-2xl transition-all duration-300">
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between mb-5">
-                  <h3 className="font-semibold text-lg text-foreground">Performance Metrics</h3>
-                  <Sparkles className="h-5 w-5 text-primary" />
-                </div>
-                <div className="space-y-4">
-                  <div className="flex items-center p-3 bg-green-500/10 rounded-xl border border-green-500/20">
-                    <div className="p-2 bg-green-500/20 rounded-lg mr-3">
-                      <TrendingUp className="h-4 w-4 text-green-500" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Accuracy</p>
-                      <p className="font-bold text-foreground text-lg">98.7%</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center p-3 bg-blue-500/10 rounded-xl border border-blue-500/20">
-                    <div className="p-2 bg-blue-500/20 rounded-lg mr-3">
-                      <Clock className="h-4 w-4 text-blue-500" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Avg. Response</p>
-                      <p className="font-bold text-foreground text-lg">1.2s</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center p-3 bg-purple-500/10 rounded-xl border border-purple-500/20">
-                    <div className="p-2 bg-purple-500/20 rounded-lg mr-3">
-                      <Users className="h-4 w-4 text-purple-500" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Active Users</p>
-                      <p className="font-bold text-foreground text-lg">12.4k+</p>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
           </div>
 
           {/* Main Content */}
@@ -304,15 +267,11 @@ export default function ToolsPage() {
                       </CardDescription>
                     </div>
                   </div>
-                  <div className="flex items-center space-x-2 px-4 py-2 bg-primary/10 rounded-full border border-primary/30">
-                    <Star className="h-5 w-5 text-yellow-500 fill-current" />
-                    <span className="text-lg font-bold text-foreground">4.8</span>
-                  </div>
                 </CardHeader>
 
                 {/* Tabs */}
                 <CardContent className="p-8">
-                  <Tabs defaultValue="prompt" className="w-full">
+                  <Tabs value={tab} onValueChange={setTab} className="w-full">
                     <TabsList className="mb-8 bg-muted/50 p-2 rounded-2xl border border-border/40 shadow-inner">
                       <TabsTrigger 
                         value="prompt" 
@@ -452,7 +411,7 @@ export default function ToolsPage() {
                             </div>
                             {feedback.current && (
                               <p className="mt-3 text-sm text-muted-foreground italic">
-                                Thank you for your feedback! We’re improving every response.
+                                Thank you for your feedback!
                               </p>
                             )}
                           </div>
