@@ -1,49 +1,38 @@
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
 
-// Default to mock server in development 
-const API_URL =  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api';
- 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+
 const api = axios.create({
   baseURL: API_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  headers: { 'Content-Type': 'application/json' },
 });
 
-// Add a request interceptor to add auth token
-api.interceptors.request.use(
-  (config) => {
-    // Get token from local storage
-    const token = localStorage.getItem('token');
-    
-    // If token exists, add it to the headers
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
 
-// Add a response interceptor to handle auth errors
+const PRIVATE_PAGES = ['/dashboard', '/tools', '/profile'];
+
 api.interceptors.response.use(
-  (response) => {
-    return response;
-  },
+  (response) => response,
   (error) => {
-    // Handle 401 unauthorized errors by redirecting to login
-    if (error.response && error.response.status === 401) {
+    if (error.response?.status === 401) {
       localStorage.removeItem('token');
-      if (typeof window !== 'undefined') {
+      if (PRIVATE_PAGES.some((p) => window.location.pathname.startsWith(p))) {
         window.location.href = '/login';
       }
     }
-    
     return Promise.reject(error);
   }
 );
+
+// The message to show the user for a failed request.
+export function errorMessage(error: unknown, fallback: string) {
+  const err = error as AxiosError<{ error: string }>;
+  if (err.response) return err.response.data?.error || fallback;
+  return 'Could not reach the server. Please check your connection and try again.';
+}
 
 export default api;
