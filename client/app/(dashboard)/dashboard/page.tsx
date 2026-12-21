@@ -139,14 +139,14 @@ export default function DashboardPage() {
           },
           { 
             title: "Remaining Requests", 
-            value: usageStats ? (usageStats.requestLimit - usageStats.totalRequests) : 0, 
-            subtitle: `Out of ${usageStats?.requestLimit || 1000}`,
+            value: usageStats ? (usageStats.requestLimit - usageStats.requestsToday) : 0, 
+            subtitle: `Out of ${usageStats?.requestLimit ?? 0}`,
             icon: <Lightbulb className="h-4 w-4" />
           },
           { 
             title: "Quota Usage", 
-            value: `${usageStats ? Math.round((usageStats.totalRequests / usageStats.requestLimit) * 100) : 0}%`,
-            subtitle: "Usage percentage",
+            value: `${usageStats ? Math.round((usageStats.requestsToday / usageStats.requestLimit) * 100) : 0}%`,
+            subtitle: "Of today's limit",
             icon: <Code className="h-4 w-4" />
           }
         ].map((stat, index) => (
@@ -177,7 +177,7 @@ export default function DashboardPage() {
                         typeof usageStats.totalRequests === 'number' &&
                         typeof usageStats.requestLimit === 'number' &&
                         usageStats.requestLimit > 0
-                          ? (usageStats.totalRequests / usageStats.requestLimit) * 100
+                          ? (usageStats.requestsToday / usageStats.requestLimit) * 100
                           : 0
                       }
                       className="h-2"

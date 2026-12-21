@@ -1,6 +1,6 @@
 "use client"
 
-import { useState,useEffect } from 'react';
+import { useState } from 'react';
 import { User as UserIcon, Mail, Lock, Save, Loader2 } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -22,6 +22,8 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/auth-context';
+import { errorMessage } from '@/lib/api';
+import { TwoFactorCard } from '@/components/two-factor-card';
 import userService from '@/services/user-service';
 import { authService } from '@/services/auth-service';
 const profileFormSchema = z.object({
@@ -42,47 +44,18 @@ type ProfileFormValues = z.infer<typeof profileFormSchema>;
 type PasswordFormValues = z.infer<typeof passwordFormSchema>;
 
 export default function ProfilePage() {
-  const { user,updateProfile } = useAuth();
+  const { user, updateProfile, logout } = useAuth();
   const { toast } = useToast();
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
-  const [is2FAEnabled, setIs2FAEnabled] = useState(false);
-  const [is2FAToggleLoading, setIs2FAToggleLoading] = useState(false);
-
-  useEffect(() => {
-    
-    const get2FAStatus = async () => {
-      try {
-        const response = await authService.get2FAStatus();
-        setIs2FAEnabled(response.is2FAEnabled);
-
-      } catch (error) {
-        console.error('Error fetching 2FA status:', error);
-      }
-    }
-    get2FAStatus();
-  }, []);
-  const handle2FAToggle = async () => {
-    setIs2FAToggleLoading(true);
+  const handleLogoutAll = async () => {
     try {
-      const response = await authService.toggle2FA(!is2FAEnabled);
-      setIs2FAEnabled(response.is2FAEnabled);
-      toast({
-        title: 'Success',
-        description: `Two-Factor Authentication has been ${response.is2FAEnabled ? 'enabled' : 'disabled'}.`,
-      });
-      
+      await authService.logoutAll();
+      logout();
     } catch (error) {
-      toast({
-        title: 'Error',
-        description: 'There was an error updating your 2FA status. Please try again.',
-        variant: 'destructive',
-      });
+      toast({ title: 'Error', description: errorMessage(error, 'Could not sign out. Please try again.'), variant: 'destructive' });
     }
-    finally {
-      setIs2FAToggleLoading(false);
-    }
-  }
+  };
 
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
@@ -107,20 +80,21 @@ export default function ProfilePage() {
    
     
      try {
-      setIsUpdatingProfile(true);
+
       await updateProfile(data.name, data.email);
       toast({
         title: 'Profile updated',
         description: 'Your profile has been updated successfully.',
       });
-      setIsUpdatingProfile(false);
-      profileForm.reset();
+      profileForm.reset(data);
     } catch (error) {
       toast({
         title: 'Error updating profile',
-        description: 'There was an error updating your profile. Please try again.',
+        description: errorMessage(error, 'There was an error updating your profile. Please try again.'),
         variant: 'destructive',
       });
+    } finally {
+      setIsUpdatingProfile(false);
     }
   };
   
@@ -155,7 +129,7 @@ export default function ProfilePage() {
     } catch (error) {
       toast({
         title: 'Error updating password',
-        description: 'There was an error updating your password. Please try again.',
+        description: errorMessage(error, 'There was an error updating your password. Please try again.'),
         variant: 'destructive',
       });
       setIsUpdatingPassword(false);
@@ -277,13 +251,13 @@ export default function ProfilePage() {
                   
                   <div className="space-y-2">
                     <div className="text-sm font-medium">Daily Request Limit</div>
-                    <div className="font-semibold">1,000 requests</div>
+                    <div className="font-semibold">{user?.requestLimit} requests</div>
                   </div>
                   
                   <div className="space-y-2">
                     <div className="text-sm font-medium">Member Since</div>
                     <div className="font-semibold">
-                      {new Date().toLocaleDateString('en-US', {
+                      {user && new Date(user.createdAt).toLocaleDateString('en-US', {
                         year: 'numeric',
                         month: 'long',
                         day: 'numeric',
@@ -294,7 +268,7 @@ export default function ProfilePage() {
                   <div className="space-y-2">
                     <div className="text-sm font-medium">Last Login</div>
                     <div className="font-semibold">
-                      {new Date().toLocaleDateString('en-US', {
+                      {user?.lastLoginAt && new Date(user.lastLoginAt).toLocaleString('en-US', {
                         year: 'numeric',
                         month: 'long',
                         day: 'numeric',
@@ -308,7 +282,7 @@ export default function ProfilePage() {
             </CardContent>
             <CardFooter className="bg-muted/50 border-t">
               <p className="text-sm text-muted-foreground">
-                Need more requests? Contact support to upgrade your plan.
+                You have used {user?.requestsUsed} of {user?.requestLimit} requests today. The limit resets at midnight UTC.
               </p>
             </CardFooter>
           </Card>
@@ -426,43 +400,14 @@ export default function ProfilePage() {
             <Separator />
             <CardContent className="pt-6">
               <div className="space-y-4">
-                <div className="bg-muted/50 p-4 rounded-md">
-                  <h3 className="font-medium mb-2">Two-Factor Authentication</h3>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Add an extra layer of security to your account by enabling two-factor authentication.
-                  </p>
-                  <Button 
-                    variant="outline" 
-                    onClick={handle2FAToggle} 
-                    disabled={is2FAToggleLoading}
-                  >
-                    {is2FAToggleLoading ? (
-                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Loading...
-                      </>
-                    ) : is2FAEnabled ? (
-                      'Disable 2FA'
-                    ) : (
-                      'Enable 2FA'
-                    )}
-                  </Button>
-                </div>
-                
+                <TwoFactorCard />
+
                 <div className="bg-muted/50 p-4 rounded-md">
                   <h3 className="font-medium mb-2">Active Sessions</h3>
                   <p className="text-sm text-muted-foreground mb-4">
-                    You're currently signed in on 1 device.
+                    Sign out on every device, including this one.
                   </p>
-                  <Button variant="outline">Manage Sessions</Button>
-                </div>
-                
-                <div className="bg-muted/50 p-4 rounded-md">
-                  <h3 className="font-medium mb-2">API Key</h3>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Generate an API key to access our services programmatically.
-                  </p>
-                  <Button variant="outline">Generate API Key</Button>
+                  <Button variant="outline" onClick={handleLogoutAll}>Sign out everywhere</Button>
                 </div>
               </div>
             </CardContent>

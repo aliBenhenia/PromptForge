@@ -2,8 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Terminal, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { Terminal, Eye, EyeOff } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -20,7 +19,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/auth-context';
-import { AxiosError } from 'axios';
+import { errorMessage } from '@/lib/api';
 const formSchema = z.object({
   email: z.string().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
@@ -32,7 +31,6 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
-  const router = useRouter();
   const { login } = useAuth();
   
   const form = useForm<FormValues>({
@@ -46,19 +44,17 @@ export default function LoginPage() {
   const onSubmit = async (values: FormValues) => {
     setIsLoading(true);
     try {
-      await login(values.email, values.password);
-      toast({
+      const done = await login(values.email, values.password);
+      if (done) toast({
         title: 'Welcome back!',
         description: 'You have successfully logged in.',
       });
     } catch (error) {
       console.error('Login error:', error);
-        const err = error as AxiosError<{ error: string }>;
-
       toast({
         variant: 'destructive',
         title: 'Login failed',
-    description: err.response?.data?.error || 'Invalid email or password. Please try again.',
+    description: errorMessage(error, 'Invalid email or password. Please try again.'),
       });
     } finally {
       setIsLoading(false);

@@ -1,5 +1,6 @@
 const express = require('express');
 const PromptRequest = require('../models/PromptRequest');
+const { countToday, startOfToday } = require('../utils/publicUser');
 const router = express.Router();
 
 // @route   GET /api/stats/usage
@@ -15,13 +16,7 @@ router.get('/usage', async (req, res) => {
     // Get total requests
     const totalRequests = await PromptRequest.countDocuments({ user: user._id });
     
-    // Get today's requests
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const requestsToday = await PromptRequest.countDocuments({
-      user: user._id,
-      createdAt: { $gte: today }
-    });
+    const requestsToday = await countToday(user._id);
     
     res.json({
       dailyUsage,
@@ -38,9 +33,8 @@ router.get('/usage', async (req, res) => {
 // Helper function to get daily usage
 async function getDailyUsage(userId, days) {
   // Calculate start date (X days ago from today)
-  const startDate = new Date();
-  startDate.setDate(startDate.getDate() - (days - 1));
-  startDate.setHours(0, 0, 0, 0);
+  const startDate = startOfToday();
+  startDate.setUTCDate(startDate.getUTCDate() - (days - 1));
   
   // Get requests aggregated by day
   const dailyRequests = await PromptRequest.aggregate([
@@ -67,7 +61,7 @@ async function getDailyUsage(userId, days) {
   const dailyUsage = [];
   for (let i = 0; i < days; i++) {
     const date = new Date(startDate);
-    date.setDate(date.getDate() + i);
+    date.setUTCDate(date.getUTCDate() + i);
     const dateString = date.toISOString().split('T')[0];
     
     const dayData = dailyRequests.find(item => item._id === dateString);

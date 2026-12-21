@@ -2,7 +2,7 @@
 
 PromptForge is a modern web-based toolkit designed to **boost developer productivity** with AI-powered utilities. It provides smart, context-aware tools such as **code explanation**, **bug fixing**, and **regex generation**, all inside a clean and responsive interface.
 
-Built using the **MERN stack**, integrated with **DeepSeek** and **OpenAI**, and secured with **JWT-based authentication**, PromptForge helps developers supercharge their workflows effortlessly.
+Built using the **MERN stack**, integrated with free AI models through **OpenRouter**, and secured with **JWT-based authentication**, PromptForge helps developers supercharge their workflows effortlessly.
 
 ---
 
@@ -13,7 +13,8 @@ Built using the **MERN stack**, integrated with **DeepSeek** and **OpenAI**, and
 * 🔍 **Regex Generator** – Generate complex regex patterns with natural language.
 * 👤 **User Dashboard** – Manage sessions, saved prompts, and personal profile.
 * 🔐 **JWT Authentication** – Secure access with login, registration, and protected routes.
-* ⚡ **DeepSeek & OpenAI Integration** – Real-time smart assistant for fast, contextual help.
+* 🛡️ **Two-Factor Authentication** – Optional codes from any authenticator app.
+* 🧰 **12 AI Tools** – Also refactoring, documentation, code review, unit tests, SQL and more.
 
 ---
 
@@ -23,11 +24,11 @@ Built using the **MERN stack**, integrated with **DeepSeek** and **OpenAI**, and
 | ---------------- | --------------------------------------------------------------------------- |
 | Frontend         | `Next.js`, `React`, `TypeScript`, `TailwindCSS`                             |
 | Backend          | `Express.js`, `Node.js`, `MongoDB`, `Mongoose`                              |
-| Authentication   | `JWT`, `Role-Based Access Control (RBAC)`                                   |
-| AI Integration   | `DeepSeek API`, `OpenAI API`                                                |
-| State Management | `Context API`, `useReducer`                                                 |
+| Authentication   | `JWT`, `bcrypt`, authenticator app 2FA                                      |
+| AI Integration   | `OpenRouter` (free models)                                                  |
+| State Management | `Context API`                                                               |
 | Styling          | `Tailwind CSS`, `Responsive Design`                                         |
-| Deployment       | **Frontend**: Vercel<br>**Backend**: Railway<br>**Database**: MongoDB Atlas |
+| Deployment       | **Frontend**: Vercel<br>**Backend**: Vercel<br>**Database**: MongoDB Atlas |
 
 ---
 
@@ -47,8 +48,8 @@ PromptForge/
 1. **Clone the repo**
 
    ```bash
-   git clone https://github.com/your-username/promptforge.git
-   cd promptforge
+   git clone https://github.com/aliBenhenia/PromptForge.git
+   cd PromptForge
    ```
 
 2. **Setup the backend**
@@ -67,12 +68,26 @@ PromptForge/
    npm run dev
    ```
 
-4. **Set environment variables** in `.env` for both frontend and backend:
+4. **Set environment variables**
+
+   `server/.env`:
 
    ```env
-   OPENAI_API_KEY=your_key_here
-   JWT_SECRET=your_secret_key
-   MONGO_URI=your_mongo_connection_string
+   MONGODB_URI=your_mongo_connection_string
+   OPENROUTER_API_KEY=your_key_here
+   ```
+
+   `client/.env.local`:
+
+   ```env
+   NEXT_PUBLIC_API_URL=http://localhost:5000
+   ```
+
+5. **Run the API tests** (needs a local MongoDB):
+
+   ```bash
+   cd server
+   MONGODB_URI=mongodb://127.0.0.1:27017 npm test
    ```
 
 ---

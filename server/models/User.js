@@ -1,77 +1,32 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
-const UserSchema = new mongoose.Schema({
-  name: {
-    type: String,
-    required: [true, 'Please provide a name'],
-    trim: true,
+const UserSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: [true, 'Please provide a name'], trim: true, maxlength: 80 },
+    email: { type: String, required: [true, 'Please provide an email'], unique: true, trim: true, lowercase: true, maxlength: 254 },
+    password: { type: String, required: [true, 'Please provide a password'], select: false },
+    requestLimit: { type: Number, default: 10 },
+    lastLoginAt: { type: Date, default: null },
+    // Raised to sign out every existing session.
+    tokenVersion: { type: Number, default: 0 },
+
+    // Two-factor authentication with an authenticator app
+    is2FAEnabled: { type: Boolean, default: false },
+    totpSecret: { type: String, default: null, select: false },
+    totpLastStep: { type: Number, default: 0, select: false },
+    codeFailures: { type: Number, default: 0, select: false },
+    codeLockedUntil: { type: Date, default: null, select: false },
   },
-  email: {
-    type: String,
-    required: [true, 'Please provide an email'],
-    unique: true,
-    trim: true,
-    lowercase: true,
-    match: [
-      /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/,
-      'Please provide a valid email',
-    ],
-  },
-  password: {
-    type: String,
-    required: [true, 'Please provide a password'],
-    minlength: 6,
-    select: false,
-  },
-  requestLimit: {
-    type: Number,
-    default: 10,
-  },
-  createdAt: {
-    type: Date,
-    default: Date.now,
-  },
-  updatedAt: {
-    type: Date,
-    default: Date.now,
-  },
-  is2FAEnabled: {
-    type: Boolean,
-    default: false,
-  },
-  email2Facode: {
-    type: String,
-    default: null,
-  },
-  emailExpiry: {
-    type: Date,
-    default: null,
-  },
+  { timestamps: true }
+);
+
+UserSchema.pre('save', async function () {
+  if (this.isModified('password')) this.password = await bcrypt.hash(this.password, 10);
 });
 
-// Hash password before saving
-UserSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) {
-    return next();
-  }
-  
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
-  this.updatedAt = Date.now();
-  next();
-});
-
-// Method to compare password
-UserSchema.methods.comparePassword = async function (password) {
-  return await bcrypt.compare(password, this.password);
+UserSchema.methods.comparePassword = function (password) {
+  return bcrypt.compare(password, this.password);
 };
-
-// Virtual for requestsUsed
-UserSchema.virtual('requestsUsed').get(function () {
-  // This would be calculated when needed using a separate function
-  // For now, returning a placeholder
-  return 0;
-});
 
 module.exports = mongoose.model('User', UserSchema);

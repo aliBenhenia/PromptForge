@@ -3,12 +3,15 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { authService } from '@/services/auth-service';
-import { User } from '@/types/user';
 import userService from '@/services/user-service';
+import { AuthResponse, User } from '@/types/user';
+
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  // Resolves to false when a two-factor code is still needed.
+  login: (email: string, password: string) => Promise<boolean>;
+  verify2FA: (code: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => void;
   updateProfile: (name: string, email: string) => Promise<void>;
@@ -22,75 +25,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    // Check if token exists and get user on mount
     const checkAuth = async () => {
       try {
-        const token = localStorage.getItem('token');
-        if (token) {
-          const userData = await authService.getCurrentUser();
-          setUser(userData);
-        }
-      } catch (error) {
-        localStorage.removeItem('token');
+        if (localStorage.getItem('token')) setUser(await authService.getCurrentUser());
+      } catch {
+        // A rejected token is removed in lib/api.ts. A network error keeps it.
       } finally {
         setIsLoading(false);
       }
     };
-
     checkAuth();
   }, []);
 
+  const startSession = ({ user, token }: AuthResponse) => {
+    localStorage.setItem('token', token);
+    setUser(user);
+    router.push('/dashboard');
+  };
+
   const login = async (email: string, password: string) => {
-    setIsLoading(true);
-    try {
-      const { user, token } = await authService.login({email, password});
-       if (user.is2FAEnabled) {
-         localStorage.setItem('userId', user.id);
-        router.push('/2fa');
-        return;
-      }
-      localStorage.setItem('token', token);
-      setUser(user);
-      router.push('/dashboard');
-    } catch (error) {
-      throw error;
-    } finally {
-      setIsLoading(false);
+    const result = await authService.login({ email, password });
+    if ('requires2FA' in result) {
+      sessionStorage.setItem('2fa', result.tempToken);
+      router.push('/2fa');
+      return false;
     }
+    startSession(result);
+    return true;
+  };
+
+  const verify2FA = async (code: string) => {
+    const result = await authService.verify2FA(sessionStorage.getItem('2fa') || '', code);
+    sessionStorage.removeItem('2fa');
+    startSession(result);
   };
 
   const register = async (name: string, email: string, password: string) => {
-    setIsLoading(true);
-    try {
-      const { user, token } = await authService.register({name, email, password});
-      localStorage.setItem('token', token);
-      localStorage.removeItem('user');
-      setUser(user);
-      router.push('/login');
-    } catch (error) {
-      throw error;
-    } finally {
-      setIsLoading(false);
-    }
+    startSession(await authService.register({ name, email, password }));
   };
 
   const logout = () => {
     localStorage.removeItem('token');
-    localStorage.removeItem('user');
     setUser(null);
     router.push('/login');
   };
+
   const updateProfile = async (name: string, email: string) => {
-      try {
-        const updatedUser = await userService.updateProfile(name, email);
-        localStorage.setItem('email', updatedUser.email);
-        setUser(updatedUser);
-      } catch (error) {
-        console.error('Error updating profile:', error);
-      }
-  }
+    setUser(await userService.updateProfile(name, email));
+  };
+
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout, updateProfile }}>
+    <AuthContext.Provider value={{ user, isLoading, login, verify2FA, register, logout, updateProfile }}>
       {children}
     </AuthContext.Provider>
   );

@@ -20,7 +20,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/auth-context';
-import { authService } from '@/services/auth-service';
+import { errorMessage } from '@/lib/api';
 const codeSchema = z.object({
   code: z.string().length(6, 'Code must be 6 digits'),
 });
@@ -31,6 +31,11 @@ export default function Verify2FAPage() {
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
   const router = useRouter();
+  const { verify2FA } = useAuth();
+
+  useEffect(() => {
+    if (!sessionStorage.getItem('2fa')) router.replace('/login');
+  }, [router]);
   
 
   const form = useForm<CodeForm>({
@@ -41,8 +46,7 @@ export default function Verify2FAPage() {
   const onSubmit = async (values: CodeForm) => {
     setIsLoading(true);
     try {
-        const data = await authService.verify2FA(values.code);
-      localStorage.setItem('token', data.token);
+      await verify2FA(values.code);
         toast({
             title: 'Verification successful',
             description: 'You have successfully verified your 2FA code.',
@@ -53,7 +57,7 @@ export default function Verify2FAPage() {
       toast({
         variant: 'destructive',
         title: 'Verification failed',
-        description: 'Invalid verification code. Please try again.',
+        description: errorMessage(error, 'Invalid verification code. Please try again.'),
       });
     } finally {
       setIsLoading(false);
@@ -69,7 +73,7 @@ export default function Verify2FAPage() {
           </div>
           <h2 className="mt-2 text-2xl font-bold text-center">Enter Verification Code</h2>
           <p className="mt-2 text-sm text-muted-foreground text-center">
-            We sent a 6-digit code to your email. Please enter it below.
+            Enter the 6-digit code from your authenticator app.
           </p>
 
           <div className="mt-8">
@@ -107,8 +111,8 @@ export default function Verify2FAPage() {
             <div className="mt-6 bg-muted p-4 rounded-md flex items-start">
               <AlertCircle className="h-5 w-5 text-muted-foreground mr-2 mt-0.5" />
               <p className="text-sm text-muted-foreground">
-                If you didn’t receive the code, please check your spam folder or{' '}
-                <Button variant="link" className="p-0" onClick={() => router.push('/login')}>go back to login</Button> to resend.
+                If the code does not work, wait for the next one or{' '}
+                <Button variant="link" className="p-0" onClick={() => router.push('/login')}>go back to login</Button>.
               </p>
             </div>
           </div>

@@ -2,6 +2,7 @@ const express = require('express');
 const PromptRequest = require('../models/PromptRequest');
 const checkRateLimit = require('../middleware/rateLimiter');
 const promptForwarder = require('../utils/promptForwarder');
+const { isText } = require('../utils/validate');
 const router = express.Router();
 
 // Tools data - expanded with more tools
@@ -142,58 +143,12 @@ router.get('/category/:category', async (req, res) => {
   }
 });
 
-const mongoose = require('mongoose');
-const User = require('../models/User');
-
+// @route   GET /api/tools/history
+// @desc    Get the signed-in user's own prompt history
+// @access  Private
 router.get('/history', async (req, res) => {
-  try {
-    const email = req.query.email;
-    
-    if (!email || typeof email !== 'string') {
-      return res.status(400).json({ error: 'Email is required' });
-    }
-
-    // Find the user by email
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    // Find prompt history using user's _id
-    const history = await PromptRequest.find({ user: user._id })
-      .sort({ createdAt: -1 })
-      .limit(50);
-
-    res.json(history);
-  } catch (error) {
-    console.error('Get history error:', error);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-router.post('/history', async (req, res) => {
-  try {
-    const { email } = req.body;
-
-    if (!email) {
-      return res.status(400).json({ error: 'Email is required' });
-    }
-
-    const user = await User.findOne({ email });
-
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    const history = await PromptRequest.find({ user: user._id })
-      .sort({ createdAt: -1 })
-      .limit(50);
-
-    res.json(history);
-  } catch (error) {
-    console.error('Get history error:', error);
-    res.status(500).json({ error: 'Server error' });
-  }
+  const history = await PromptRequest.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(50).lean();
+  res.json(history.map(({ _id, toolId, prompt, response, createdAt }) => ({ id: _id, toolId, prompt, response, createdAt })));
 });
 
 router.get('/:id', async (req, res) => {
@@ -215,36 +170,21 @@ router.get('/:id', async (req, res) => {
 // @desc    Submit a prompt to a specific tool
 // @access  Private
 router.post('/:id/prompt', checkRateLimit, async (req, res) => {
+  const { id } = req.params;
+  const { prompt } = req.body;
+  if (!tools.some(t => t.id === id)) return res.status(404).json({ error: 'Tool not found' });
+  if (!isText(prompt, 1, 12000)) return res.status(400).json({ error: 'Prompt must be 1 to 12,000 characters' });
+
+  let response;
   try {
-    const { id } = req.params;
-    const { prompt } = req.body;
-    
-    // Check if tool exists
-    const tool = tools.find(t => t.id === id);
-    
-    if (!tool) {
-      return res.status(404).json({ error: 'Tool not found' });
-    }
-    
-    // Forward prompt to AI service
-    const response = await promptForwarder.processPrompt(id, prompt);
-    
-    // Save request to database
-    const promptRequest = new PromptRequest({
-      user: req.user._id,
-      toolId: id,
-      prompt,
-      response,
-    });
-    
-    await promptRequest.save();
-    
-    // Return response
-    res.json({ response });
+    response = await promptForwarder.processPrompt(id, prompt);
   } catch (error) {
-    console.error('Submit prompt error:', error);
-    res.status(500).json({ error: 'Server error' });
+    // Failed requests are not saved, so they do not use up the daily limit.
+    console.error('AI error:', error.message);
+    return res.status(error.status || 503).json({ error: error.publicMessage || 'The AI service is not available right now. Please try again.' });
   }
+  await PromptRequest.create({ user: req.user._id, toolId: id, prompt, response });
+  res.json({ response });
 });
 
 // @route   GET /api/tools/search/:query

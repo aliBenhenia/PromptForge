@@ -26,13 +26,14 @@ export default function Home() {
                 12+ Tools
               </span>
             </div>
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-1 sm:space-x-4">
               <Link 
                 href="/docs" 
                 className="flex items-center gap-2 text-sm font-medium hover:text-primary transition-colors"
+                aria-label="Documentation"
               >
                 <BookOpen className="h-4 w-4" />
-                Documentation
+                <span className="hidden sm:inline">Documentation</span>
               </Link>
               <Link href="/login">
                 <Button variant="ghost">Login</Button>
