@@ -4,7 +4,7 @@ const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
 const connectDB = require('./db');
 const auth = require('./middleware/auth');
-const { getApiKey, processPrompt } = require('./utils/promptForwarder');
+const { aiReady, processPrompt, rememberOidc } = require('./utils/promptForwarder');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -16,6 +16,7 @@ const allowedOrigins = (process.env.CLIENT_ORIGINS || 'https://prompt-forge-six.
 
 app.use(cors({ origin: allowedOrigins }));
 app.use(express.json({ limit: '100kb' }));
+app.use(rememberOidc);
 app.use((req, res, next) => {
   req.body ??= {};
   next();
@@ -30,7 +31,7 @@ const status = async (req, res) => {
     console.error('Database error:', error.message);
     database = 'disconnected';
   }
-  const ai = getApiKey() ? 'configured' : 'missing key';
+  const ai = aiReady() ? 'configured' : 'missing key';
   const ok = database === 'connected' && ai === 'configured';
   res.status(ok ? 200 : 503).json({ name: 'PromptForge API', status: ok ? 'ok' : 'not ready', database, ai });
 };

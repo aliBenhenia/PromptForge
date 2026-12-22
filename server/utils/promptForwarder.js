@@ -1,5 +1,15 @@
-// Sends tool prompts to OpenRouter and returns plain text.
+// Sends tool prompts to an AI model and returns plain text.
+// First choice: Vercel AI Gateway. On Vercel it signs in with the deployment's own OIDC token,
+// so no key has to be created or stored. OpenRouter is used too when OPENROUTER_API_KEY is set.
+const { AsyncLocalStorage } = require('node:async_hooks');
+
+const requestContext = new AsyncLocalStorage();
 const API_URL = process.env.OPENROUTER_URL || 'https://openrouter.ai/api/v1/chat/completions';
+const GATEWAY_URL = process.env.AI_GATEWAY_URL || 'https://ai-gateway.vercel.sh/v1/chat/completions';
+const GATEWAY_MODELS = (process.env.AI_GATEWAY_MODELS || 'google/gemini-2.5-flash-lite,google/gemini-3.1-flash-lite')
+  .split(',').map((m) => m.trim()).filter(Boolean);
+const gatewayToken = () =>
+  (process.env.AI_GATEWAY_API_KEY || requestContext.getStore()?.oidcToken || process.env.VERCEL_OIDC_TOKEN || '').trim();
 const SITE_URL = process.env.SITE_URL || 'https://prompt-forge-six.vercel.app';
 const getApiKey = () => (process.env.OPENROUTER_API_KEY || process.env.OPENROUTER_KEY || '').trim();
 // openrouter/free picks one of the free models that are available right now, so
@@ -171,11 +181,12 @@ function aiError(status, publicMessage, detail) {
   return Object.assign(new Error(detail || publicMessage), { status, publicMessage });
 }
 
-async function callModel(model, content) {
-  const response = await fetch(API_URL, {
+async function callModel(model, content, provider = 'openrouter') {
+  const gateway = provider === 'gateway';
+  const response = await fetch(gateway ? GATEWAY_URL : API_URL, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${getApiKey()}`,
+      Authorization: `Bearer ${gateway ? gatewayToken() : getApiKey()}`,
       'HTTP-Referer': SITE_URL,
       'X-Title': 'PromptForge',
       'Content-Type': 'application/json',
@@ -194,7 +205,7 @@ async function callModel(model, content) {
   const error = data.error || data.choices?.[0]?.error;
   if (!response.ok || error) {
     const status = Number(error?.code) || response.status;
-    if (status === 429) throw aiError(503, 'The free AI models are busy right now. Please try again in a minute.', `429 from ${model}: ${error?.message}`);
+    if (status === 429) throw aiError(503, 'The AI is busy right now. Please try again in a minute.', `429 from ${model}: ${error?.message}`);
     throw aiError(503, undefined, `${status} from ${model}: ${error?.message}`);
   }
   const text = stripMarkdown(data.choices?.[0]?.message?.content || '');
@@ -202,20 +213,34 @@ async function callModel(model, content) {
   return text;
 }
 
+/** The models to try, in order: AI Gateway first (reliable), then OpenRouter's free models. */
+function attempts() {
+  const list = [];
+  if (gatewayToken()) GATEWAY_MODELS.forEach((model) => list.push(['gateway', model]));
+  if (getApiKey()) [...MODELS, MODELS[MODELS.length - 1]].forEach((model) => list.push(['openrouter', model]));
+  if (gatewayToken()) list.push(['gateway', GATEWAY_MODELS[0]]); // one last try on the first choice
+  return list;
+}
+
+const aiReady = () => Boolean(getApiKey() || gatewayToken() || process.env.VERCEL);
+
 async function processPrompt(toolId, prompt) {
-  if (!getApiKey()) throw aiError(503, 'The AI service is not set up yet.', 'OPENROUTER_API_KEY is not set');
+  const list = attempts();
+  if (!list.length) throw aiError(503, 'The AI service is not set up yet.', 'No AI Gateway token and no OPENROUTER_API_KEY');
   const content = toolPrompts[toolId](prompt);
-  // Try each model in turn, and the last one twice.
   let lastError;
-  for (const model of [...MODELS, MODELS[MODELS.length - 1]]) {
+  for (const [provider, model] of list) {
     try {
-      return await callModel(model, content);
+      return await callModel(model, content, provider);
     } catch (error) {
-      console.error('AI attempt failed:', error.message);
+      console.error(`AI attempt failed (${provider}):`, error.message);
       lastError = error;
     }
   }
   throw lastError;
 }
 
-module.exports = { processPrompt, getApiKey };
+/** Express middleware: keeps the request's Vercel OIDC token for the AI calls it makes. */
+const rememberOidc = (req, res, next) => requestContext.run({ oidcToken: req.headers['x-vercel-oidc-token'] || '' }, next);
+
+module.exports = { processPrompt, getApiKey, aiReady, rememberOidc };
