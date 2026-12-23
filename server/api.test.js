@@ -31,6 +31,7 @@ before(async () => {
     res.end(JSON.stringify({ choices: [{ message: { content: '## Fix\n**Use** this:\n```js\nconst my_var = a * b * c; // `x`\n# keep\n```' } }] }));
   }).listen(0);
   process.env.OPENROUTER_URL = `http://127.0.0.1:${ai.address().port}`;
+  process.env.FREE_AI_URL = process.env.OPENROUTER_URL; // the free fallback goes to the same fake server
   mongoose = require('mongoose');
   totp = require('./utils/totp');
   await require('./db')();
