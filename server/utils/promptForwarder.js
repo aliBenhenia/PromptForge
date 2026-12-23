@@ -181,12 +181,19 @@ function aiError(status, publicMessage, detail) {
   return Object.assign(new Error(detail || publicMessage), { status, publicMessage });
 }
 
+// Free, keyless fallback (Pollinations, anonymous tier: about one request every few seconds per server).
+const FREE_URL = process.env.FREE_AI_URL || 'https://text.pollinations.ai/openai';
+const FREE_MODEL = process.env.FREE_AI_MODEL || 'openai';
+let gatewayBlockedUntil = 0; // skip the gateway for a while after it refuses (e.g. no credit card on the account)
+
+const URLS = { gateway: () => GATEWAY_URL, openrouter: () => API_URL, free: () => FREE_URL };
+const KEYS = { gateway: () => gatewayToken(), openrouter: () => getApiKey(), free: () => 'free' };
+
 async function callModel(model, content, provider = 'openrouter') {
-  const gateway = provider === 'gateway';
-  const response = await fetch(gateway ? GATEWAY_URL : API_URL, {
+  const response = await fetch(URLS[provider](), {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${gateway ? gatewayToken() : getApiKey()}`,
+      Authorization: `Bearer ${KEYS[provider]()}`,
       'HTTP-Referer': SITE_URL,
       'X-Title': 'PromptForge',
       'Content-Type': 'application/json',
@@ -205,6 +212,7 @@ async function callModel(model, content, provider = 'openrouter') {
   const error = data.error || data.choices?.[0]?.error;
   if (!response.ok || error) {
     const status = Number(error?.code) || response.status;
+    if (provider === 'gateway' && (status === 401 || status === 403)) gatewayBlockedUntil = Date.now() + 10 * 60 * 1000;
     if (status === 429) throw aiError(503, 'The AI is busy right now. Please try again in a minute.', `429 from ${model}: ${error?.message}`);
     throw aiError(503, undefined, `${status} from ${model}: ${error?.message}`);
   }
@@ -213,23 +221,26 @@ async function callModel(model, content, provider = 'openrouter') {
   return text;
 }
 
-/** The models to try, in order: AI Gateway first (reliable), then OpenRouter's free models. */
+/** The models to try, in order: AI Gateway, OpenRouter (if a key is set), then the free keyless service. */
 function attempts() {
   const list = [];
-  if (gatewayToken()) GATEWAY_MODELS.forEach((model) => list.push(['gateway', model]));
+  const gatewayOk = gatewayToken() && Date.now() > gatewayBlockedUntil;
+  if (gatewayOk) GATEWAY_MODELS.forEach((model) => list.push(['gateway', model]));
   if (getApiKey()) [...MODELS, MODELS[MODELS.length - 1]].forEach((model) => list.push(['openrouter', model]));
-  if (gatewayToken()) list.push(['gateway', GATEWAY_MODELS[0]]); // one last try on the first choice
+  list.push(['free', FREE_MODEL], ['free', FREE_MODEL]);
+  if (gatewayOk) list.push(['gateway', GATEWAY_MODELS[0]]); // one last try on the first choice
   return list;
 }
 
-const aiReady = () => Boolean(getApiKey() || gatewayToken() || process.env.VERCEL);
+const aiReady = () => true; // the free keyless service is always available as a last resort
 
 async function processPrompt(toolId, prompt) {
   const list = attempts();
   if (!list.length) throw aiError(503, 'The AI service is not set up yet.', 'No AI Gateway token and no OPENROUTER_API_KEY');
   const content = toolPrompts[toolId](prompt);
   let lastError;
-  for (const [provider, model] of list) {
+  for (const [i, [provider, model]] of list.entries()) {
+    if (provider === 'free' && list[i - 1]?.[0] === 'free') await new Promise((r) => setTimeout(r, 3000)); // anonymous rate limit
     try {
       return await callModel(model, content, provider);
     } catch (error) {
