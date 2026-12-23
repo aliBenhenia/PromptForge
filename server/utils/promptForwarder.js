@@ -19,6 +19,81 @@ const TIMEOUT_MS = 60000;
 
 // Centralized, context-rich prompt templates
 const toolPrompts = {
+  'agents-md': (notes) => `
+You are a senior engineer who sets up repositories for AI coding agents (Claude Code, Codex, Cursor and similar). From the notes below, write a complete AGENTS.md file in plain text sections (no Markdown symbols). Include:
+
+1. Project overview in 3 lines.
+2. Setup and run commands, exactly as given.
+3. How to test and lint, and what must pass before a change is done.
+4. Code style and conventions.
+5. Folder map: what lives where.
+6. Rules the agent must follow, including things it must never do or must ask before doing.
+7. A short "when unsure" section.
+
+Use only facts from the notes. Where something important is missing, add a line starting with TODO so the owner fills it in.
+
+Notes:
+${notes}
+  `,
+
+  'mcp-tool-design': (api) => `
+You are an expert in the Model Context Protocol (MCP). Design the MCP tools an AI assistant should get for the API below. Plain text only, no Markdown. For each tool give:
+
+1. Name (snake_case) and a one-line description written for the AI model, saying when to use it.
+2. Inputs with types, which are required, and allowed values.
+3. What it returns.
+4. Read or write, and whether a human must confirm it.
+5. Permission rule: whose access it runs with.
+
+Then list: tools you deliberately left out and why, rate limits, logging, and a dry-run mode for writes. Prefer small, specific tools over one generic "run query" tool.
+
+API and users:
+${api}
+  `,
+
+  'rag-blueprint': (needs) => `
+You are a retrieval-augmented generation (RAG) architect. Write a practical RAG plan for the situation below, in plain text (no Markdown). Cover:
+
+1. Document preparation: parsing, OCR, tables, cleaning.
+2. Chunking: method, size, overlap, and what metadata to attach to each chunk.
+3. Search: keyword, embeddings or hybrid, filters (including access control), reranking, how many chunks to send.
+4. Answering: prompt rules, citations, saying "I don't know".
+5. Freshness: how to update the index when documents change.
+6. Evaluation: 5 example test questions with the document that should be found, and the metrics to track.
+7. The simplest version to ship first.
+
+Situation:
+${needs}
+  `,
+
+  'eval-set': (feature) => `
+You are an LLM evaluation engineer. Create a test set for the AI feature below. Plain text, no Markdown. Give 15 test cases, numbered. For each: the input, what a correct answer must contain or look like, and why the case matters. Include normal cases, hard cases, wrong or messy inputs, other languages, and attempts to break the rules. Then give a short scoring rubric and say which cases could be checked by code and which need a human or an AI judge.
+
+Feature:
+${feature}
+  `,
+
+  'prompt-injection-check': (prompt) => `
+You are an AI security reviewer. Analyze the system prompt or agent setup below for prompt injection and misuse risks. Plain text, no Markdown. Give:
+
+1. The 5 most likely attacks, each with a short example of the malicious text and where it could hide (user message, email, web page, document, tool result).
+2. What could go wrong for each: data leak, wrong action, cost, reputation.
+3. Fixes that do not depend on the prompt alone: fewer tools, narrower permissions, human confirmation, output checks, logging.
+4. A rewritten, safer version of the prompt.
+
+Be concrete. Never claim a prompt can be made fully injection-proof.
+
+Setup:
+${prompt}
+  `,
+
+  'system-prompt': (idea) => `
+You are a prompt engineer. Turn the idea below into a production-ready system prompt. Plain text, no Markdown symbols. Structure it as: role and goal, audience, rules (always / never), how to use provided context, when to say "I don't know" or hand off to a human, output format, tone and length, and two short example exchanges. After the prompt, list 5 test messages to try it with.
+
+Idea:
+${idea}
+  `,
+
   'explain-code': (code) => `
 You are an expert software engineer and technical writer. Provide a comprehensive, step-by-step explanation of the following code snippet in plain text only. Do not use Markdown, headings, or code blocks. Cover:
 
