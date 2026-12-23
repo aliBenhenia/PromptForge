@@ -288,6 +288,7 @@ async function callModel(model, content, provider = 'openrouter') {
   if (!response.ok || error) {
     const status = Number(error?.code) || response.status;
     if (provider === 'gateway' && (status === 401 || status === 403)) gatewayBlockedUntil = Date.now() + 10 * 60 * 1000;
+    if (provider === 'free' && (status === 402 || status === 429)) throw aiError(503, 'The free AI is busy (one answer every 45 seconds). Please try again in a minute.', `${status} from free AI: ${error?.message || error}`);
     if (status === 429) throw aiError(503, 'The AI is busy right now. Please try again in a minute.', `429 from ${model}: ${error?.message}`);
     throw aiError(503, undefined, `${status} from ${model}: ${error?.message}`);
   }
