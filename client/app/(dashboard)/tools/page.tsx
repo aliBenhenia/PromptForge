@@ -14,7 +14,13 @@ import {
   ThumbsUp,
   ThumbsDown,
   Sparkles,
-  Layers
+  Layers,
+  Bot,
+  Plug,
+  Search,
+  ListChecks,
+  ShieldAlert,
+  MessageSquare
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -154,6 +160,12 @@ export default function ToolsPage() {
       case 'code': return <Code className="h-5 w-5" />;
       case 'bug': return <Zap className="h-5 w-5" />;
       case 'idea': return <Lightbulb className="h-5 w-5" />;
+      case 'agent': return <Bot className="h-5 w-5" />;
+      case 'plug': return <Plug className="h-5 w-5" />;
+      case 'search': return <Search className="h-5 w-5" />;
+      case 'check': return <ListChecks className="h-5 w-5" />;
+      case 'shield': return <ShieldAlert className="h-5 w-5" />;
+      case 'prompt': return <MessageSquare className="h-5 w-5" />;
       default: return <Code className="h-5 w-5" />;
     }
   };
@@ -189,7 +201,7 @@ export default function ToolsPage() {
             AI Developer Toolkit
           </h1>
           <p className="text-xl text-muted-foreground max-w-3xl mx-auto font-medium leading-relaxed">
-            Supercharge your development workflow with our suite of AI-powered tools designed for modern developers — precise, fast, and intuitive.
+            Tools for building with AI: set up your repo for coding agents, design MCP tools, plan RAG, test and secure your prompts. Plus the classic code helpers.
           </p>
         </div>
 
