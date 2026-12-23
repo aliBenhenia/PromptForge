@@ -413,7 +413,7 @@ export default async function DocumentationPage() {
                 {[
                   { category: "Frontend", techs: ["Next.js 16", "React 18", "TypeScript", "TailwindCSS", "Shadcn/UI"] },
                   { category: "Backend", techs: ["Express.js", "Node.js", "MongoDB", "Mongoose", "JWT"] },
-                  { category: "AI/ML", techs: ["OpenRouter API", "Prompt Engineering"] },
+                  { category: "AI/ML", techs: ["Vercel AI Gateway", "OpenRouter", "Free keyless fallback", "MCP", "RAG", "Evals"] },
                   { category: "Authentication", techs: ["JWT Tokens", "bcrypt", "Authenticator App 2FA"] },
                   { category: "DevOps", techs: ["Vercel", "MongoDB Atlas"] },
                   { category: "Monitoring", techs: ["Sentry", "Vercel Analytics", "Custom Logging"] }
