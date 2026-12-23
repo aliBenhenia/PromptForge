@@ -164,7 +164,7 @@ export default function LoginPage() {
           <div className="absolute inset-0 bg-grid-white/10 bg-[size:20px_20px]"></div>
           <div className="absolute inset-0 flex flex-col items-center justify-center p-12">
             <div className="max-w-xl">
-              <h2 className="text-3xl font-bold text-white">Supercharge Your Development</h2>
+              <h2 className="text-3xl font-bold text-white">Build with AI, the right way</h2>
               <p className="mt-4 text-lg text-white/80">
                 Access powerful AI tools to explain code, fix bugs, and generate regex patterns. Boost your productivity with smart, context-aware assistance.
               </p>
