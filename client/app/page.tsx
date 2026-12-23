@@ -2,14 +2,17 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { ChevronRight, Code, Sparkles, Zap, Terminal, BookOpen } from 'lucide-react';
+import { ChevronRight, Sparkles, Terminal, BookOpen, Bot, Plug, Search, ListChecks, ShieldAlert, MessageSquare } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 // Static data - will be used for SSG
 const features = [
-  { icon: Code, title: 'Explain Code', desc: 'Get clear, concise explanations of complex code snippets to understand how they work.' },
-  { icon: Zap, title: 'Fix Bugs', desc: 'Identify and fix bugs in your code with intelligent suggestions and best practices.' },
-  { icon: Sparkles, title: 'Generate Regex', desc: 'Create optimized regular expressions for your specific validation needs.' }
+  { icon: Bot, title: 'AGENTS.md Writer', desc: 'Turn your repo notes into the file Claude Code, Codex and Cursor read first, so agents follow your rules.' },
+  { icon: Plug, title: 'MCP Tool Designer', desc: 'Describe your API. Get small, typed MCP tools with descriptions, permissions and safety rules.' },
+  { icon: Search, title: 'RAG Blueprint', desc: 'Describe your documents. Get a chunking, search, access control and evaluation plan you can build this week.' },
+  { icon: ListChecks, title: 'LLM Test Sets', desc: 'Paste a prompt or AI feature. Get 15 real test cases with expected answers and edge cases.' },
+  { icon: ShieldAlert, title: 'Prompt Injection Check', desc: 'See how your agent could be tricked, and the fixes that do not depend on the prompt alone.' },
+  { icon: MessageSquare, title: 'System Prompt Builder', desc: 'Turn a rough idea into a structured system prompt with rules, format, examples and test messages.' }
 ];
 
 export default function Home() {
@@ -23,7 +26,7 @@ export default function Home() {
               <Terminal className="h-6 w-6 text-primary" />
               <span className="text-xl font-bold">PromptForge</span>
               <span className="hidden sm:inline text-sm text-primary bg-primary/10 px-2 py-1 rounded-full">
-                12+ Tools
+                18 tools
               </span>
             </div>
             <div className="flex items-center space-x-1 sm:space-x-4">
@@ -53,21 +56,21 @@ export default function Home() {
             <div className="w-full lg:w-1/2 text-center lg:text-left animate-fadeInLeft">
               <div className="inline-flex items-center gap-2 mb-4 px-3 py-1 rounded-full bg-primary/10 text-primary text-sm">
                 <Sparkles className="h-3 w-3" />
-                <span>12+ AI-Powered Developer Tools</span>
+                <span>New for 2027: agents, MCP, RAG, evals</span>
               </div>
               <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight">
-                <span className="block text-white">Supercharge Your</span>
+                <span className="block text-white">Ship AI features</span>
                 <span className="block text-primary bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-500 animate-text">
-                  Development Workflow
+                  that actually work
                 </span>
               </h1>
               <p className="mt-6 text-lg text-muted-foreground max-w-md mx-auto lg:mx-0">
-                PromptForge provides developers with a suite of 12+ powerful AI-driven tools to explain code, fix bugs, generate regex patterns, and much more. Boost your productivity with smart, context-aware assistance.
+                Set up your repo for AI coding agents, design MCP tools, plan RAG, test your prompts and check them for injection. Plus 12 classic code helpers. Free, in your browser.
               </p>
               <div className="mt-10 flex flex-col sm:flex-row justify-center lg:justify-start gap-4">
                 <Link href="/register">
                   <Button size="lg" className="w-full sm:w-auto transform hover:scale-105 transition-transform">
-                    Explore All Tools
+                    Try it free
                     <ChevronRight className="ml-2 h-4 w-4" />
                   </Button>
                 </Link>
@@ -105,17 +108,17 @@ export default function Home() {
                 <div className="bg-card/70 backdrop-blur-md border border-border rounded-2xl shadow-2xl p-6 w-full max-w-md hover:scale-105 transition-transform">
                   <pre className="font-mono text-xs sm:text-sm md:text-base bg-[#1e1e1e] rounded-lg p-4 overflow-x-auto text-gray-100 leading-relaxed">
                     <code>
-                      <span className="text-blue-400">function</span> <span className="text-green-400">calculateTotal</span>(items) {'{'}{'\n'}
-                      &nbsp;&nbsp;<span className="text-purple-400">return</span> items.<span className="text-yellow-400">reduce</span>((sum, item) =&gt; sum + item.price, <span className="text-orange-400">0</span>);{'\n'}
-                      {'}'}
+                      <span className="text-gray-400"># Your API</span>{'\n'}
+                      <span className="text-blue-400">GET</span>  /orders?status=late{'\n'}
+                      <span className="text-blue-400">POST</span> /orders/:id/cancel
                     </code>
                   </pre>
                   <div className="mt-4 p-4 bg-green-900/20 border border-green-900/30 rounded-lg">
                     <h3 className="text-green-500 flex items-center gap-1 font-semibold">
-                      <Sparkles className="h-4 w-4" /> AI Explanation
+                      <Sparkles className="h-4 w-4" /> MCP Tool Designer
                     </h3>
                     <p className="text-sm mt-2 text-green-100">
-                      This function calculates the total price of all items in an array. It uses the `reduce` method to iterate over each item, adding its price to the accumulating sum, starting with 0.
+                      list_late_orders(supplier_id?) — read only, runs as the signed-in rep. cancel_order(order_id) — write, needs a human to confirm, logged.
                     </p>
                   </div>
                 </div>
@@ -131,12 +134,12 @@ export default function Home() {
           <div className="text-center mb-12 animate-fadeInUp">
             <div className="inline-flex items-center gap-2 mb-4">
               <div className="h-px w-8 bg-primary"></div>
-              <span className="text-primary font-medium">12+ TOOLS AVAILABLE</span>
+              <span className="text-primary font-medium">BUILT FOR THE AGENT ERA</span>
               <div className="h-px w-8 bg-primary"></div>
             </div>
-            <h2 className="text-3xl font-bold tracking-tight">Powerful AI Tools for Developers</h2>
+            <h2 className="text-3xl font-bold tracking-tight">The work around AI, done in seconds</h2>
             <p className="mt-4 text-lg text-muted-foreground">
-              Our comprehensive suite of tools helps you code faster and more efficiently
+              The model is the easy part. These tools handle what comes around it: context, tools, retrieval, tests and safety.
             </p>
           </div>
           <div className="mt-16 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -157,7 +160,7 @@ export default function Home() {
           <div className="mt-12 text-center animate-fadeInUp">
             <Link href="/docs">
               <Button variant="outline" className="group">
-                Explore All 12+ Tools
+                Explore All 18 tools
                 <ChevronRight className="ml-2 h-4 w-4 group-hover:translate-x-1 transition-transform" />
               </Button>
             </Link>
@@ -168,9 +171,9 @@ export default function Home() {
       {/* CTA section */}
       <section className="py-16 px-4 sm:px-6 lg:px-8 animate-fadeInUp">
         <div className="max-w-5xl mx-auto text-center">
-          <h2 className="text-3xl font-bold tracking-tight">Ready to boost your development workflow?</h2>
+          <h2 className="text-3xl font-bold tracking-tight">Building with AI this year?</h2>
           <p className="mt-4 text-lg text-muted-foreground">
-            Join thousands of developers who use PromptForge's 12+ tools to work more efficiently
+            Start with one tool. Paste your notes, get something you can use today.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
             <Link href="/register">
@@ -194,7 +197,7 @@ export default function Home() {
             <Terminal className="h-5 w-5 text-primary animate-pulse" />
             <span className="text-lg font-semibold">PromptForge</span>
             <span className="text-xs text-primary bg-primary/10 px-2 py-1 rounded-full">
-              12+ Tools
+              18 tools
             </span>
           </div>
           <div className="flex items-center space-x-6">
