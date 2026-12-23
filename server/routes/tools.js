@@ -8,6 +8,54 @@ const router = express.Router();
 // Tools data - expanded with more tools
 const tools = [
   {
+    id: 'agents-md',
+    name: 'AGENTS.md Writer',
+    description: 'Turn your repo notes into an AGENTS.md / CLAUDE.md that AI coding agents follow',
+    icon: 'agent',
+    placeholderPrompt: 'Next.js 16 + Express API + MongoDB. Run with npm run dev. Tests: npm test. We use TypeScript strict, Tailwind, no default exports. Never touch the payments folder without review.',
+    category: 'AI Agents'
+  },
+  {
+    id: 'mcp-tool-design',
+    name: 'MCP Tool Designer',
+    description: 'Describe your API and get ready-to-build MCP tools: names, typed inputs, descriptions, safety rules',
+    icon: 'plug',
+    placeholderPrompt: 'Our REST API: GET /orders?status=late, GET /orders/:id, POST /orders/:id/cancel, GET /customers/:id. Users are sales reps who should only see their own customers.',
+    category: 'AI Agents'
+  },
+  {
+    id: 'rag-blueprint',
+    name: 'RAG Blueprint',
+    description: 'Describe your documents and questions, get a chunking, search and evaluation plan',
+    icon: 'search',
+    placeholderPrompt: '2,000 PDF contracts and policies (some scanned), updated monthly. Support staff ask questions like "what is the refund window for enterprise clients in Canada?". Each client may only see their own contracts.',
+    category: 'RAG'
+  },
+  {
+    id: 'eval-set',
+    name: 'LLM Test Set Builder',
+    description: 'Paste a prompt or AI feature, get realistic test cases with expected answers and edge cases',
+    icon: 'check',
+    placeholderPrompt: 'Feature: an AI that reads supplier invoices (PDF) and returns vendor, date, total and currency as JSON.',
+    category: 'Evals'
+  },
+  {
+    id: 'prompt-injection-check',
+    name: 'Prompt Injection Check',
+    description: 'Find how your system prompt or agent could be tricked, and how to limit the damage',
+    icon: 'shield',
+    placeholderPrompt: 'System prompt: You are a support agent for Acme. You can call refund_order(order_id) and send_email(to, body). Read the customer email below and help them.',
+    category: 'AI Security'
+  },
+  {
+    id: 'system-prompt',
+    name: 'System Prompt Builder',
+    description: 'Turn a rough idea into a structured system prompt with rules, format and examples',
+    icon: 'prompt',
+    placeholderPrompt: 'A bot inside our HR app that answers employee questions about leave and benefits from our policy documents, in English and French, short answers, never gives legal advice.',
+    category: 'Prompting'
+  },
+  {
     id: 'explain-code',
     name: 'Explain Code',
     description: 'Get a clear explanation of what your code does',
