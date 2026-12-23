@@ -72,8 +72,8 @@ test('every tool answers, and history and stats belong to the user', async () =>
   const a = await signUp('tools@example.com');
   const b = await signUp('other@example.com');
   const { data: tools } = await call('GET', '/api/tools', { token: a.token });
-  assert.equal(tools.length, 12);
-  await mongoose.model('User').updateOne({ email: 'tools@example.com' }, { requestLimit: 13 });
+  assert.equal(tools.length, 18);
+  await mongoose.model('User').updateOne({ email: 'tools@example.com' }, { requestLimit: 19 });
   for (const t of tools) {
     const r = await call('POST', `/api/tools/${t.id}/prompt`, { token: a.token, body: { prompt: t.placeholderPrompt } });
     assert.equal(r.status, 200, t.id);
@@ -82,11 +82,11 @@ test('every tool answers, and history and stats belong to the user', async () =>
   assert.equal((await call('POST', '/api/tools/nope/prompt', { token: a.token, body: { prompt: 'x' } })).status, 404);
   assert.equal((await call('POST', '/api/tools/fix-bug/prompt', { token: a.token, body: { prompt: '  ' } })).status, 400);
   const h = await call('GET', '/api/tools/history', { token: a.token });
-  assert.equal(h.data.length, 12);
+  assert.equal(h.data.length, 18);
   assert.ok(h.data[0].id);
   assert.equal((await call('GET', '/api/tools/history?email=tools@example.com', { token: b.token })).data.length, 0);
   const s = (await call('GET', '/api/stats/usage', { token: a.token })).data;
-  assert.deepEqual([s.totalRequests, s.requestsToday, s.dailyUsage.length, s.dailyUsage[6].count], [12, 12, 7, 12]);
+  assert.deepEqual([s.totalRequests, s.requestsToday, s.dailyUsage.length, s.dailyUsage[6].count], [18, 18, 7, 18]);
 });
 
 test('daily limit, and AI failures do not count', async () => {
