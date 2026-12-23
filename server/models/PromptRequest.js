@@ -21,7 +21,13 @@ enum: [
       'convert-language',
       'design-patterns',
       'security-audit',
-      'database-query'
+      'database-query',
+      'agents-md',
+      'mcp-tool-design',
+      'rag-blueprint',
+      'eval-set',
+      'prompt-injection-check',
+      'system-prompt'
     ],
   },
   prompt: {
